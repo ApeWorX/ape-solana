@@ -1,0 +1,102 @@
+on: ["push", "pull_request"]
+
+name: Test
+
+# TODO: Drop once an ape release ships ApeWorX/ape#2842 and ApeWorX/ape#2844.
+env:
+    APE_SOURCE: eth-ape @ git+https://github.com/antazoey/ape@5cc321ed1df03b60b1b6aa8c90d5fa687fe7ec64
+    SETUPTOOLS_SCM_PRETEND_VERSION_FOR_ETH_APE: 0.8.57
+
+concurrency:
+  # Cancel older, in-progress jobs from the same PR, same workflow.
+  # use run_id if the job is triggered by a push to ensure
+  # push-triggered jobs to not get canceled.
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+    linting:
+        runs-on: ubuntu-latest
+
+        steps:
+        - uses: actions/checkout@v4
+
+        - name: Setup Python
+          uses: actions/setup-python@v5
+          with:
+              python-version: "3.10"
+
+        - name: Install Dependencies
+          run: pip install .[lint]
+
+        - name: Run Black
+          run: black --check .
+
+        - name: Run isort
+          run: isort --check-only .
+
+        - name: Run flake8
+          run: flake8 .
+
+        - name: Run mdformat
+          run: mdformat . --check
+
+    type-check:
+        runs-on: ubuntu-latest
+
+        steps:
+        - uses: actions/checkout@v4
+
+        - name: Setup Python
+          uses: actions/setup-python@v5
+          with:
+              python-version: "3.10"
+
+        - name: Install Dependencies
+          run: pip install .[lint,test] "$APE_SOURCE"  # Might need test deps
+
+        - name: Run MyPy
+          run: mypy .
+
+    functional:
+        runs-on: ${{ matrix.os }}
+
+        strategy:
+            matrix:
+                os: [ubuntu-latest, macos-latest]   # eventually add `windows-latest`
+                python-version: ["3.10", "3.11", "3.12", "3.13"]
+
+        steps:
+        - uses: actions/checkout@v4
+
+        - name: Setup Python
+          uses: actions/setup-python@v5
+          with:
+              python-version: ${{ matrix.python-version }}
+
+        - name: Install Dependencies
+          run: pip install .[test] "$APE_SOURCE"
+        
+        - name: Run Tests
+          run: pytest -m "not fuzzing" -n 0 -s --cov
+
+# NOTE: uncomment this block after you've marked tests with @pytest.mark.fuzzing
+#    fuzzing:
+#        runs-on: ubuntu-latest
+#
+#        strategy:
+#            fail-fast: true
+#
+#        steps:
+#        - uses: actions/checkout@v4
+#
+#        - name: Setup Python
+#          uses: actions/setup-python@v5
+#          with:
+#              python-version: "3.10"
+#
+#        - name: Install Dependencies
+#          run: pip install .[test]
+#
+#        - name: Run Tests
+#          run: pytest -m "fuzzing" --no-cov -s
