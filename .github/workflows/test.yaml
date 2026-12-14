@@ -2,6 +2,11 @@ on: ["push", "pull_request"]
 
 name: Test
 
+# TODO: Drop once an ape release ships ApeWorX/ape#2842 and ApeWorX/ape#2844.
+env:
+    APE_SOURCE: eth-ape @ git+https://github.com/antazoey/ape@5cc321ed1df03b60b1b6aa8c90d5fa687fe7ec64
+    SETUPTOOLS_SCM_PRETEND_VERSION_FOR_ETH_APE: 0.8.57
+
 concurrency:
   # Cancel older, in-progress jobs from the same PR, same workflow.
   # use run_id if the job is triggered by a push to ensure
@@ -48,7 +53,7 @@ jobs:
               python-version: "3.10"
 
         - name: Install Dependencies
-          run: pip install .[lint,test]  # Might need test deps
+          run: pip install .[lint,test] "$APE_SOURCE"  # Might need test deps
 
         - name: Run MyPy
           run: mypy .
@@ -70,7 +75,7 @@ jobs:
               python-version: ${{ matrix.python-version }}
 
         - name: Install Dependencies
-          run: pip install .[test]
+          run: pip install .[test] "$APE_SOURCE"
         
         - name: Run Tests
           run: pytest -m "not fuzzing" -n 0 -s --cov
